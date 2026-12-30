@@ -5,7 +5,7 @@ and decision-path extraction for explainable AI analysis.
 """
 
 from dataclasses import dataclass
-from typing import Dict, List, Any
+from typing import Dict, List
 import pandas as pd
 from sklearn.model_selection import train_test_split
 from sklearn.tree import DecisionTreeClassifier
@@ -95,8 +95,8 @@ class LoanApprovalModel:
 
         inc_diff = applicant_data["Income"] - self.approved_benchmarks["Income"]
         gaps["Income"] = (
-            f"${abs(inc_diff):,.0f} {'above' if inc_diff >= 0 else 'below'} approved avg "
-            f"(${self.approved_benchmarks['Income']:,.0f})"
+            f"₹{abs(inc_diff):,.0f} {'above' if inc_diff >= 0 else 'below'} approved avg "
+            f"(₹{self.approved_benchmarks['Income']:,.0f})"
         )
 
         cs_diff = applicant_data["CreditScore"] - self.approved_benchmarks["CreditScore"]
