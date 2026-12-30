@@ -15,8 +15,12 @@ from model import PredictionResult
 class FactorAnalysis(BaseModel):
     """Breakdown of how an individual financial metric affected the decision."""
 
-    factor: str = Field(description="Name of the financial metric (e.g., Credit Score, Debt-to-Income Ratio).")
-    applicant_value: str = Field(description="The applicant's formatted value for this metric.")
+    factor: str = Field(
+        description="Name of the financial metric (e.g., Credit Score, Debt-to-Income Ratio)."
+    )
+    applicant_value: str = Field(
+        description="The applicant's formatted value for this metric."
+    )
     impact: Literal["Positive", "Negative", "Neutral"] = Field(
         description="Whether this metric helped, hurt, or had neutral effect on approval."
     )
@@ -28,10 +32,18 @@ class FactorAnalysis(BaseModel):
 class RemediationStep(BaseModel):
     """A single actionable remediation or financial optimization step."""
 
-    priority: Literal["High", "Medium", "Low"] = Field(description="Priority level of this action.")
-    action_title: str = Field(description="Short, clear title of the recommended action.")
-    details: str = Field(description="Specific, practical steps the applicant should take.")
-    expected_timeline: str = Field(description="Realistic timeframe to see results (e.g., '3–6 months').")
+    priority: Literal["High", "Medium", "Low"] = Field(
+        description="Priority level of this action."
+    )
+    action_title: str = Field(
+        description="Short, clear title of the recommended action."
+    )
+    details: str = Field(
+        description="Specific, practical steps the applicant should take."
+    )
+    expected_timeline: str = Field(
+        description="Realistic timeframe to see results (e.g., '3–6 months')."
+    )
 
 
 class LoanAnalysisReport(BaseModel):
@@ -100,8 +112,7 @@ Generate a comprehensive, structured analysis and remediation plan."""
 def analyze_loan_decision(
     result: PredictionResult,
     api_key: Optional[str] = None,
-    model_name: str = "gemini-2.5-flash",
-    temperature: float = 0.2,
+    model_name: str = "gemini-3.5-flash-lite",
 ) -> LoanAnalysisReport:
     """
     Invoke Google Gemini via LangChain to generate a structured explanation
@@ -111,13 +122,13 @@ def analyze_loan_decision(
     if not resolved_key:
         raise ValueError(
             "Google Gemini API key not found. Please set GOOGLE_API_KEY in your .env file "
-            "or enter it in the sidebar."
+            "or enter it on the page."
         )
 
+    # Note: gemini-3.5-flash-lite does not support custom temperature/top_p/top_k parameters.
     llm = ChatGoogleGenerativeAI(
         model=model_name,
         google_api_key=resolved_key,
-        temperature=temperature,
     )
 
     structured_llm = llm.with_structured_output(LoanAnalysisReport)
@@ -166,7 +177,9 @@ def analyze_loan_decision(
     return chain.invoke(payload)
 
 
-def format_report_as_markdown(result: PredictionResult, report: LoanAnalysisReport) -> str:
+def format_report_as_markdown(
+    result: PredictionResult, report: LoanAnalysisReport
+) -> str:
     """Convert the ML result and Gemini analysis into a downloadable Markdown report."""
     lines = [
         "# Loan Approval Analysis & Remediation Report",
@@ -182,16 +195,22 @@ def format_report_as_markdown(result: PredictionResult, report: LoanAnalysisRepo
         "## Executive Summary",
         report.decision_summary,
         "",
-        "## Decision Tree Rules Triggered",
+        "## Key Factor Breakdown",
     ]
-    for rule in result.decision_path:
-        lines.append(f"- `{rule}`")
-
-    lines.extend(["", "## Key Factor Breakdown"])
     for f in report.key_factors:
-        lines.append(f"- **{f.factor}** ({f.applicant_value}) — *{f.impact}*: {f.explanation}")
+        lines.append(
+            f"- **{f.factor}** ({f.applicant_value}) — *{f.impact}*: {f.explanation}"
+        )
 
-    lines.extend(["", "## Risk Assessment", report.risk_assessment, "", "## Remediation / Optimization Plan"])
+    lines.extend(
+        [
+            "",
+            "## Risk Assessment",
+            report.risk_assessment,
+            "",
+            "## Remediation / Optimization Plan",
+        ]
+    )
     for idx, step in enumerate(report.remediation_plan, 1):
         lines.append(
             f"{idx}. **[{step.priority} Priority] {step.action_title}** *(Timeline: {step.expected_timeline})*\n"
