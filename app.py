@@ -1,7 +1,7 @@
 """
-Simplified Streamlit Frontend for the Loan Approval Prediction & AI Remediation System.
+Simplified Streamlit Frontend for the Loan Approval Prediction & AI Advisor.
 Uses Scikit-Learn for prediction and LangChain + Google Gemini (gemini-3.5-flash-lite)
-for plain-language decision analysis and remediation planning.
+for plain-language decision analysis and improvement steps in INR.
 """
 
 import os
@@ -9,14 +9,14 @@ import streamlit as st
 from dotenv import load_dotenv
 
 from model import LoanApprovalModel
-from llm_analyzer import analyze_loan_decision, format_report_as_markdown
+from llm_analyzer import analyze_loan_decision
 
 load_dotenv()
 
 MODEL_NAME = "gemini-3.5-flash-lite"
 
 st.set_page_config(
-    page_title="Loan Approval & AI Remediation System",
+    page_title="Loan Approval & AI Advisor",
     page_icon="💰",
     layout="centered",
 )
@@ -33,8 +33,8 @@ ml_model = load_ml_model()
 st.title("💰 Loan Approval Prediction & AI Advisor")
 st.caption("Developed by Mandril Sircar | Powered by Scikit-Learn & Google Gemini")
 st.write(
-    "Enter your financial details below to check your loan eligibility, understand "
-    "why the decision was made, and get a step-by-step improvement plan."
+    "Enter your details below to check if your loan is likely to be approved, "
+    "see why in simple words, and get easy next steps."
 )
 
 # --- API Key (only shown if not already set in .env) ---
@@ -53,14 +53,14 @@ with st.form("loan_form"):
     col1, col2 = st.columns([2, 3], vertical_alignment="center")
     with col1:
         income = st.number_input(
-            "Annual Income ($)",
+            "Annual Income (₹)",
             min_value=0.0,
             value=45000.0,
             step=1000.0,
         )
     with col2:
         st.markdown(
-            "**Annual Income** — Total money you earn in a year before taxes."
+            "**Annual Income** — Total money you earn in a year (in INR) before taxes."
         )
 
     col1, col2 = st.columns([2, 3], vertical_alignment="center")
@@ -74,7 +74,7 @@ with st.form("loan_form"):
         )
     with col2:
         st.markdown(
-            "**Credit Score** — A 300–850 rating showing how reliably you repay loans and bills. Higher is better."
+            "**Credit Score** — A 300–850 score showing how reliably you pay bills and EMIs on time. Higher is better."
         )
 
     col1, col2 = st.columns([2, 3], vertical_alignment="center")
@@ -89,7 +89,7 @@ with st.form("loan_form"):
         )
     with col2:
         st.markdown(
-            "**Debt-to-Income (DTI) Ratio** — Share of your income going toward debt payments "
+            "**Debt-to-Income Ratio** — Part of your income already going to EMIs or debts "
             "(e.g., `0.30` = 30% of income). Lower is better."
         )
 
@@ -104,11 +104,11 @@ with st.form("loan_form"):
         )
     with col2:
         st.markdown(
-            "**Employment Years** — Total years of continuous employment. Longer tenure signals steady income."
+            "**Employment Years** — Total years you have been working continuously. More years show steady income."
         )
 
     submitted = st.form_submit_button(
-        "Check Eligibility & Get AI Plan", use_container_width=True
+        "Check Eligibility & Get Advice", use_container_width=True
     )
 
 # --- Prediction & AI Analysis Output ---
@@ -121,28 +121,28 @@ if submitted:
     )
 
     st.divider()
-    st.subheader("1. Loan Decision")
+    st.subheader("1. Loan Result")
 
     if result.approved:
-        st.success(f"✅ **Approved** (Confidence: {result.confidence:.0%})")
+        st.success(f"✅ **Approved** (Certainty: {result.confidence:.0%})")
     else:
-        st.error(f"❌ **Not Approved** (Confidence: {result.confidence:.0%})")
+        st.error(f"❌ **Not Approved** (Certainty: {result.confidence:.0%})")
 
     st.caption(
-        "**Model Confidence** — How certain the prediction model is based on past loan records."
+        "**Certainty** — How sure the system is based on past loan records."
     )
 
     # Simple Benchmark Comparison
-    st.markdown("**How You Compare to Approved Applicants**")
+    st.markdown("**How Your Numbers Compare to Approved Applicants**")
     st.caption(
-        "Green arrows mean your number is stronger than the average approved applicant; red arrows show a gap."
+        "Green arrows mean your number is stronger than the typical approved applicant; red arrows show where you fall short."
     )
 
     k1, k2, k3, k4 = st.columns(4)
     k1.metric(
         "Annual Income",
-        f"${income:,.0f}",
-        delta=f"{income - result.approved_benchmarks['Income']:+,.0f}",
+        f"₹{income:,.0f}",
+        delta=f"₹{income - result.approved_benchmarks['Income']:+,.0f}",
     )
     k2.metric(
         "Credit Score",
@@ -150,28 +150,28 @@ if submitted:
         delta=f"{credit_score - result.approved_benchmarks['CreditScore']:+.0f}",
     )
     k3.metric(
-        "DTI Ratio",
+        "Debt Share (DTI)",
         f"{debt_ratio:.2f}",
         delta=f"{debt_ratio - result.approved_benchmarks['DebtToIncome']:+.2f}",
         delta_color="inverse",
     )
     k4.metric(
-        "Employment",
+        "Work Years",
         f"{int(employment_years)} yrs",
         delta=f"{employment_years - result.approved_benchmarks['EmploymentYears']:+.1f} yrs",
     )
 
-    # --- Gemini AI Explanation & Remediation Plan ---
+    # --- Gemini AI Explanation & Next Steps ---
     st.divider()
-    st.subheader("2. AI Analysis & Remediation Plan")
+    st.subheader("2. Why This Happened & What To Do Next")
 
     if not api_key:
         st.warning(
             "Please add your **Google Gemini API Key** above (or set `GOOGLE_API_KEY` in `.env`) "
-            "to view the AI explanation and remediation plan."
+            "to see the simple explanation and next steps."
         )
     else:
-        with st.spinner("Generating explanation and personalized plan..."):
+        with st.spinner("Writing your simple explanation and action plan..."):
             try:
                 report = analyze_loan_decision(
                     result=result,
@@ -179,12 +179,10 @@ if submitted:
                     model_name=MODEL_NAME,
                 )
 
-                st.markdown("#### 📋 Summary")
-                st.caption("Plain-language overview of why your loan was approved or rejected.")
+                st.markdown("#### 📋 In Short")
                 st.info(report.decision_summary)
 
-                st.markdown("#### 🔎 Factor-by-Factor Breakdown")
-                st.caption("How each of your four financial details affected the outcome.")
+                st.markdown("#### 🔎 What Helped & What Hurt")
                 impact_badge = {
                     "Positive": "🟢 Helped",
                     "Negative": "🔴 Hurt",
@@ -198,40 +196,27 @@ if submitted:
                         c2.markdown(f"**{badge}**")
                         st.write(item.explanation)
 
-                st.markdown("#### 🛡️ Risk Assessment")
-                st.caption("How lenders view the overall risk of your current profile.")
-                st.write(report.risk_assessment)
+                st.markdown("#### 🏦 How a Bank Sees Your Profile")
+                st.write(report.overall_view)
 
                 if result.approved:
-                    st.markdown("#### 🚀 Financial Optimization Plan")
-                    st.caption("Steps to qualify for even better interest rates and keep your profile strong.")
+                    st.markdown("#### 🚀 Tips to Keep Things Strong")
                 else:
-                    st.markdown("#### 🛠️ Remediation Plan")
-                    st.caption("Prioritized steps to fix the gaps and qualify for approval.")
+                    st.markdown("#### 🛠️ Step-by-Step Plan to Get Approved")
 
                 priority_icon = {"High": "🔥", "Medium": "⚡", "Low": "📌"}
-                for idx, step in enumerate(report.remediation_plan, 1):
+                for idx, step in enumerate(report.action_plan, 1):
                     icon = priority_icon.get(step.priority, "•")
                     with st.container(border=True):
                         st.markdown(
                             f"**{idx}. {icon} [{step.priority} Priority] {step.action_title}**  \n"
-                            f"*Estimated Timeline: {step.expected_timeline}*"
+                            f"*Time needed: {step.expected_timeline}*"
                         )
                         st.write(step.details)
 
-                st.markdown("#### 🎯 Target Milestones")
-                st.caption("Concrete numbers to aim for before applying again.")
-                for milestone in report.target_milestones:
-                    st.markdown(f"- {milestone}")
-
-                md_report = format_report_as_markdown(result, report)
-                st.download_button(
-                    label="📥 Download Report (.md)",
-                    data=md_report,
-                    file_name="loan_analysis_remediation_report.md",
-                    mime="text/markdown",
-                    use_container_width=True,
-                )
+                st.markdown("#### 🎯 Simple Goals to Aim For")
+                for goal in report.target_goals:
+                    st.markdown(f"- {goal}")
 
             except Exception as exc:
-                st.error(f"Could not generate AI analysis: {exc}")
+                st.error(f"Could not generate AI explanation: {exc}")
