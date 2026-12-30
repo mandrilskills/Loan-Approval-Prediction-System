@@ -1,7 +1,7 @@
 """
-Streamlit Frontend for the Loan Approval Prediction & AI Remediation System.
-Combines a Scikit-Learn Decision Tree classifier with LangChain + Google Gemini
-for explainable decision analysis and actionable remediation planning.
+Simplified Streamlit Frontend for the Loan Approval Prediction & AI Remediation System.
+Uses Scikit-Learn for prediction and LangChain + Google Gemini (gemini-3.5-flash-lite)
+for plain-language decision analysis and remediation planning.
 """
 
 import os
@@ -13,10 +13,12 @@ from llm_analyzer import analyze_loan_decision, format_report_as_markdown
 
 load_dotenv()
 
+MODEL_NAME = "gemini-3.5-flash-lite"
+
 st.set_page_config(
     page_title="Loan Approval & AI Remediation System",
     page_icon="💰",
-    layout="wide",
+    layout="centered",
 )
 
 
@@ -27,66 +29,56 @@ def load_ml_model() -> LoanApprovalModel:
 
 ml_model = load_ml_model()
 
-# --- Sidebar Configuration ---
-with st.sidebar:
-    st.header("⚙️ Configuration")
-    env_api_key = os.getenv("GOOGLE_API_KEY", "")
-    api_key = st.text_input(
-        "Google Gemini API Key",
-        value=env_api_key,
-        type="password",
-        help="Loaded automatically from GOOGLE_API_KEY in .env, or paste your key here.",
-    )
-    model_name = st.selectbox(
-        "Gemini Model",
-        options=["gemini-2.5-flash", "gemini-2.5-pro", "gemini-2.0-flash"],
-        index=0,
-        help="Choose the Google Gemini model used by LangChain for analysis.",
-    )
-
-    st.divider()
-    st.subheader("📊 ML Model Overview")
-    st.metric("Decision Tree Test Accuracy", f"{ml_model.accuracy:.1%}")
-
-    with st.expander("Dataset Benchmarks (Approved Avg)"):
-        b = ml_model.approved_benchmarks
-        st.write(f"- **Income:** ${b['Income']:,.0f}")
-        st.write(f"- **Credit Score:** {b['CreditScore']:.0f}")
-        st.write(f"- **Debt-to-Income:** {b['DebtToIncome']:.2f}")
-        st.write(f"- **Employment Years:** {b['EmploymentYears']:.1f} yrs")
-
-    with st.expander("Feature Importances"):
-        for feat, imp in ml_model.get_feature_importances().items():
-            st.write(f"- **{feat}:** {imp:.1%}")
-
-# --- Main Header ---
-st.title("💰 Loan Approval Prediction & AI Remediation System")
-st.caption("Developed by Mandril Sircar | Powered by Scikit-Learn, LangChain & Google Gemini")
+# --- Header ---
+st.title("💰 Loan Approval Prediction & AI Advisor")
+st.caption("Developed by Mandril Sircar | Powered by Scikit-Learn & Google Gemini")
 st.write(
-    "Enter applicant financial details below to get an instant ML loan decision, "
-    "followed by an AI-powered explanation and personalized remediation plan."
+    "Enter your financial details below to check your loan eligibility, understand "
+    "why the decision was made, and get a step-by-step improvement plan."
 )
 
-# --- Applicant Input Form ---
+# --- API Key (only shown if not already set in .env) ---
+api_key = os.getenv("GOOGLE_API_KEY", "").strip()
+if not api_key:
+    api_key = st.text_input(
+        "Google Gemini API Key",
+        type="password",
+        placeholder="Paste your Gemini API key here (or set GOOGLE_API_KEY in .env)",
+    ).strip()
+
+# --- Applicant Input Form with Inline Definitions ---
 with st.form("loan_form"):
-    col1, col2 = st.columns(2)
+    st.subheader("Your Financial Details")
+
+    col1, col2 = st.columns([2, 3], vertical_alignment="center")
     with col1:
         income = st.number_input(
             "Annual Income ($)",
             min_value=0.0,
             value=45000.0,
             step=1000.0,
-            help="Gross annual income in USD.",
         )
+    with col2:
+        st.markdown(
+            "**Annual Income** — Total money you earn in a year before taxes."
+        )
+
+    col1, col2 = st.columns([2, 3], vertical_alignment="center")
+    with col1:
         credit_score = st.number_input(
             "Credit Score",
             min_value=300,
             max_value=850,
             value=660,
             step=5,
-            help="Standard credit score between 300 and 850.",
         )
     with col2:
+        st.markdown(
+            "**Credit Score** — A 300–850 rating showing how reliably you repay loans and bills. Higher is better."
+        )
+
+    col1, col2 = st.columns([2, 3], vertical_alignment="center")
+    with col1:
         debt_ratio = st.number_input(
             "Debt-to-Income (DTI) Ratio",
             min_value=0.0,
@@ -94,18 +86,30 @@ with st.form("loan_form"):
             value=0.32,
             step=0.01,
             format="%.2f",
-            help="Total monthly debt divided by gross monthly income (e.g., 0.30 = 30%).",
         )
+    with col2:
+        st.markdown(
+            "**Debt-to-Income (DTI) Ratio** — Share of your income going toward debt payments "
+            "(e.g., `0.30` = 30% of income). Lower is better."
+        )
+
+    col1, col2 = st.columns([2, 3], vertical_alignment="center")
+    with col1:
         employment_years = st.number_input(
             "Employment Years",
             min_value=0,
             max_value=50,
             value=3,
             step=1,
-            help="Total years of continuous employment.",
+        )
+    with col2:
+        st.markdown(
+            "**Employment Years** — Total years of continuous employment. Longer tenure signals steady income."
         )
 
-    submitted = st.form_submit_button("🔍 Predict & Generate AI Analysis", use_container_width=True)
+    submitted = st.form_submit_button(
+        "Check Eligibility & Get AI Plan", use_container_width=True
+    )
 
 # --- Prediction & AI Analysis Output ---
 if submitted:
@@ -117,71 +121,73 @@ if submitted:
     )
 
     st.divider()
-    st.subheader("1. Machine Learning Decision")
+    st.subheader("1. Loan Decision")
 
     if result.approved:
-        st.success(f"✅ **Loan Approved** — Model Confidence: **{result.confidence:.2%}**")
+        st.success(f"✅ **Approved** (Confidence: {result.confidence:.0%})")
     else:
-        st.error(f"❌ **Loan Not Approved** — Model Confidence: **{result.confidence:.2%}**")
+        st.error(f"❌ **Not Approved** (Confidence: {result.confidence:.0%})")
 
-    # Benchmark Comparison KPI Cards
-    kpi1, kpi2, kpi3, kpi4 = st.columns(4)
-    kpi1.metric(
+    st.caption(
+        "**Model Confidence** — How certain the prediction model is based on past loan records."
+    )
+
+    # Simple Benchmark Comparison
+    st.markdown("**How You Compare to Approved Applicants**")
+    st.caption(
+        "Green arrows mean your number is stronger than the average approved applicant; red arrows show a gap."
+    )
+
+    k1, k2, k3, k4 = st.columns(4)
+    k1.metric(
         "Annual Income",
         f"${income:,.0f}",
-        delta=f"{income - result.approved_benchmarks['Income']:+,.0f} vs Approved Avg",
+        delta=f"{income - result.approved_benchmarks['Income']:+,.0f}",
     )
-    kpi2.metric(
+    k2.metric(
         "Credit Score",
         f"{int(credit_score)}",
-        delta=f"{credit_score - result.approved_benchmarks['CreditScore']:+.0f} vs Approved Avg",
+        delta=f"{credit_score - result.approved_benchmarks['CreditScore']:+.0f}",
     )
-    kpi3.metric(
-        "Debt-to-Income",
+    k3.metric(
+        "DTI Ratio",
         f"{debt_ratio:.2f}",
-        delta=f"{debt_ratio - result.approved_benchmarks['DebtToIncome']:+.2f} vs Approved Avg",
+        delta=f"{debt_ratio - result.approved_benchmarks['DebtToIncome']:+.2f}",
         delta_color="inverse",
     )
-    kpi4.metric(
-        "Employment Years",
+    k4.metric(
+        "Employment",
         f"{int(employment_years)} yrs",
-        delta=f"{employment_years - result.approved_benchmarks['EmploymentYears']:+.1f} vs Approved Avg",
+        delta=f"{employment_years - result.approved_benchmarks['EmploymentYears']:+.1f} yrs",
     )
 
-    with st.expander("🌳 View Decision Tree Rules Triggered", expanded=False):
-        if result.decision_path:
-            for idx, rule in enumerate(result.decision_path, 1):
-                st.markdown(f"**Step {idx}:** `{rule}`")
-        else:
-            st.write("Direct leaf node classification.")
-
-    # --- LangChain + Google Gemini Analysis ---
+    # --- Gemini AI Explanation & Remediation Plan ---
     st.divider()
-    st.subheader("2. AI Decision Analysis & Remediation Plan (Google Gemini)")
+    st.subheader("2. AI Analysis & Remediation Plan")
 
-    if not api_key.strip():
+    if not api_key:
         st.warning(
-            "⚠️ Please enter your **Google Gemini API Key** in the sidebar (or set `GOOGLE_API_KEY` in `.env`) "
-            "to generate the AI explanation and remediation plan."
+            "Please add your **Google Gemini API Key** above (or set `GOOGLE_API_KEY` in `.env`) "
+            "to view the AI explanation and remediation plan."
         )
     else:
-        with st.spinner(f"Analyzing decision and building remediation plan with {model_name}..."):
+        with st.spinner("Generating explanation and personalized plan..."):
             try:
                 report = analyze_loan_decision(
                     result=result,
                     api_key=api_key,
-                    model_name=model_name,
+                    model_name=MODEL_NAME,
                 )
 
-                # Executive Summary
-                st.markdown("### 📋 Executive Summary")
+                st.markdown("#### 📋 Summary")
+                st.caption("Plain-language overview of why your loan was approved or rejected.")
                 st.info(report.decision_summary)
 
-                # Factor-by-Factor Breakdown
-                st.markdown("### 🔎 Key Factor Breakdown")
+                st.markdown("#### 🔎 Factor-by-Factor Breakdown")
+                st.caption("How each of your four financial details affected the outcome.")
                 impact_badge = {
-                    "Positive": "🟢 Positive",
-                    "Negative": "🔴 Negative",
+                    "Positive": "🟢 Helped",
+                    "Negative": "🔴 Hurt",
                     "Neutral": "🟡 Neutral",
                 }
                 for item in report.key_factors:
@@ -192,17 +198,16 @@ if submitted:
                         c2.markdown(f"**{badge}**")
                         st.write(item.explanation)
 
-                # Risk Assessment
-                st.markdown("### 🛡️ Risk Assessment")
+                st.markdown("#### 🛡️ Risk Assessment")
+                st.caption("How lenders view the overall risk of your current profile.")
                 st.write(report.risk_assessment)
 
-                # Remediation / Optimization Plan
-                plan_heading = (
-                    "### 🚀 Financial Optimization Plan"
-                    if result.approved
-                    else "### 🛠️ Personalized Remediation Plan"
-                )
-                st.markdown(plan_heading)
+                if result.approved:
+                    st.markdown("#### 🚀 Financial Optimization Plan")
+                    st.caption("Steps to qualify for even better interest rates and keep your profile strong.")
+                else:
+                    st.markdown("#### 🛠️ Remediation Plan")
+                    st.caption("Prioritized steps to fix the gaps and qualify for approval.")
 
                 priority_icon = {"High": "🔥", "Medium": "⚡", "Low": "📌"}
                 for idx, step in enumerate(report.remediation_plan, 1):
@@ -214,15 +219,14 @@ if submitted:
                         )
                         st.write(step.details)
 
-                # Target Milestones
-                st.markdown("### 🎯 Concrete Target Milestones")
+                st.markdown("#### 🎯 Target Milestones")
+                st.caption("Concrete numbers to aim for before applying again.")
                 for milestone in report.target_milestones:
                     st.markdown(f"- {milestone}")
 
-                # Download Report Button
                 md_report = format_report_as_markdown(result, report)
                 st.download_button(
-                    label="📥 Download Full Analysis & Remediation Report (.md)",
+                    label="📥 Download Report (.md)",
                     data=md_report,
                     file_name="loan_analysis_remediation_report.md",
                     mime="text/markdown",
@@ -230,4 +234,4 @@ if submitted:
                 )
 
             except Exception as exc:
-                st.error(f"Failed to generate Gemini analysis: {exc}")
+                st.error(f"Could not generate AI analysis: {exc}")
