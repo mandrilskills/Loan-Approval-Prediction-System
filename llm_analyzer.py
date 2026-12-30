@@ -1,6 +1,6 @@
 """
-LangChain + Google Gemini integration for explainable loan decision analysis
-and personalized remediation planning.
+LangChain + Google Gemini integration for simple, everyday-language
+loan decision analysis and step-by-step improvement advice.
 """
 
 import os
@@ -13,100 +13,94 @@ from model import PredictionResult
 
 
 class FactorAnalysis(BaseModel):
-    """Breakdown of how an individual financial metric affected the decision."""
+    """Simple breakdown of how one financial detail affected the decision."""
 
     factor: str = Field(
-        description="Name of the financial metric (e.g., Credit Score, Debt-to-Income Ratio)."
+        description="Simple name of the detail (e.g., Yearly Income, Credit Score, Existing Debt, Work Experience)."
     )
     applicant_value: str = Field(
-        description="The applicant's formatted value for this metric."
+        description="The applicant's value (use ₹ for money)."
     )
     impact: Literal["Positive", "Negative", "Neutral"] = Field(
-        description="Whether this metric helped, hurt, or had neutral effect on approval."
+        description="Whether this detail helped, hurt, or had little effect."
     )
     explanation: str = Field(
-        description="Concise explanation referencing the model's decision rules and dataset benchmarks."
+        description="1–2 short, super-simple sentences explaining why this helped or hurt, with zero banking jargon."
     )
 
 
-class RemediationStep(BaseModel):
-    """A single actionable remediation or financial optimization step."""
+class ImprovementStep(BaseModel):
+    """A single simple, practical step the applicant can take."""
 
     priority: Literal["High", "Medium", "Low"] = Field(
-        description="Priority level of this action."
+        description="How important it is to do this first."
     )
     action_title: str = Field(
-        description="Short, clear title of the recommended action."
+        description="Short, easy-to-understand title of what to do."
     )
     details: str = Field(
-        description="Specific, practical steps the applicant should take."
+        description="Clear, everyday advice on how to do it. Avoid complex financial words."
     )
     expected_timeline: str = Field(
-        description="Realistic timeframe to see results (e.g., '3–6 months')."
+        description="Simple timeframe (e.g., '3 to 6 months')."
     )
 
 
 class LoanAnalysisReport(BaseModel):
-    """Structured loan decision analysis and remediation plan returned by Gemini."""
+    """Simple loan decision explanation and action plan returned by Gemini."""
 
     decision_summary: str = Field(
-        description="A clear 2–3 sentence executive summary explaining why the loan was approved or rejected."
+        description="2–3 short, friendly sentences explaining in plain English why the loan was approved or not approved."
     )
     key_factors: List[FactorAnalysis] = Field(
-        description="Factor-by-factor analysis covering Income, Credit Score, Debt-to-Income Ratio, and Employment Years."
+        description="Simple breakdown covering Yearly Income, Credit Score, Existing Debt (DTI), and Work Experience."
     )
-    risk_assessment: str = Field(
-        description="Concise assessment of the applicant's overall lending risk profile."
+    overall_view: str = Field(
+        description="2–3 simple sentences summarizing how safe or risky it looks for a bank to lend right now."
     )
-    remediation_plan: List[RemediationStep] = Field(
+    action_plan: List[ImprovementStep] = Field(
         description=(
-            "If rejected: prioritized remediation steps to qualify for approval. "
-            "If approved: optimization steps to secure lower interest rates and maintain strong credit health."
+            "If not approved: simple steps to fix the problem and get approved next time. "
+            "If approved: simple tips to keep finances healthy and get better loan terms."
         )
     )
-    target_milestones: List[str] = Field(
-        description="3–4 concrete, measurable numeric milestones tailored to the applicant's current metrics."
+    target_goals: List[str] = Field(
+        description="3–4 clear, simple number goals tailored to the applicant (use ₹ for money)."
     )
 
 
-SYSTEM_PROMPT = """You are a senior credit risk analyst and financial advisor.
-Your job is to explain a machine learning loan approval prediction clearly, empathetically, and accurately,
-and provide a concrete, actionable remediation (or optimization) plan.
+SYSTEM_PROMPT = """You are a friendly, helpful money advisor talking to a regular person who has no background in banking or finance.
+Your job is to explain why their loan was approved or not approved, and give them simple, practical next steps.
 
-Rules:
-1. Ground your explanation directly in the Decision Tree's triggered rules, feature importances,
-   and the dataset's Approved vs. Rejected benchmarks provided in the prompt.
-2. Never fabricate applicant numbers—use the exact values supplied.
-3. If the loan is NOT APPROVED, focus the remediation plan on closing the exact gaps that caused rejection
-   (especially the metrics appearing in the Decision Tree rules).
-4. If the loan is APPROVED, explain what strengths drove approval and provide a proactive optimization plan
-   (e.g., improving DTI or Credit Score further for better APR terms, maintaining employment stability).
-5. Keep language clear, structured, and accessible to a non-technical loan applicant."""
+Strict Writing Rules:
+1. Use the simplest everyday English possible—write like you are explaining to a friend or family member.
+2. NEVER use heavy financial or technical jargon (avoid words like "APR", "amortization", "creditworthiness", "decision tree", "feature importance", "benchmark", "remediation", "debt-to-income threshold", or "risk profile").
+3. Instead of "DTI ratio", say "share of income going to existing debts/EMIs".
+4. Always use Indian Rupees (₹) for all money amounts.
+5. Base your advice on the exact numbers provided—never make up numbers.
+6. Keep every sentence short, clear, encouraging, and easy to act on."""
 
-HUMAN_PROMPT = """Analyze the following loan application and machine learning model output:
+HUMAN_PROMPT = """Explain the following loan check in the simplest possible language:
 
-=== ML MODEL DECISION ===
+=== RESULT ===
 Decision: {decision}
-Model Confidence: {confidence}
-Decision Tree Rules Triggered:
+Confidence: {confidence}
+Main Rule That Decided This:
 {decision_path}
 
-=== APPLICANT PROFILE ===
-- Annual Income: ${income:,.2f}
+=== APPLICANT DETAILS ===
+- Yearly Income: ₹{income:,.0f}
 - Credit Score: {credit_score}
-- Debt-to-Income (DTI) Ratio: {dti:.2f} ({dti_pct:.1f}%)
-- Employment Tenure: {employment_years} years
+- Share of Income Going to Debt (DTI): {dti:.2f} ({dti_pct:.0f}% of income)
+- Years of Work Experience: {employment_years} years
 
-=== DATASET BENCHMARKS (Approved vs. Rejected Averages) ===
-- Income: Approved Avg = ${app_income:,.2f} | Rejected Avg = ${rej_income:,.2f} | Gap: {gap_income}
-- Credit Score: Approved Avg = {app_cs:.0f} | Rejected Avg = {rej_cs:.0f} | Gap: {gap_cs}
-- Debt-to-Income: Approved Avg = {app_dti:.2f} | Rejected Avg = {rej_dti:.2f} | Gap: {gap_dti}
-- Employment Years: Approved Avg = {app_emp:.1f} | Rejected Avg = {rej_emp:.1f} | Gap: {gap_emp}
+=== TYPICAL NUMBERS FROM PAST APPLICATIONS ===
+- Yearly Income: Approved avg = ₹{app_income:,.0f} | Not Approved avg = ₹{rej_income:,.0f} | Difference: {gap_income}
+- Credit Score: Approved avg = {app_cs:.0f} | Not Approved avg = {rej_cs:.0f} | Difference: {gap_cs}
+- Share of Income Going to Debt: Approved avg = {app_dti:.2f} | Not Approved avg = {rej_dti:.2f} | Difference: {gap_dti}
+- Work Experience: Approved avg = {app_emp:.1f} yrs | Not Approved avg = {rej_emp:.1f} yrs | Difference: {gap_emp}
 
-=== MODEL FEATURE IMPORTANCES ===
-{feature_importances}
-
-Generate a comprehensive, structured analysis and remediation plan."""
+Generate a super simple, jargon-free explanation and step-by-step plan."""
 
 
 def analyze_loan_decision(
@@ -115,8 +109,8 @@ def analyze_loan_decision(
     model_name: str = "gemini-3.5-flash-lite",
 ) -> LoanAnalysisReport:
     """
-    Invoke Google Gemini via LangChain to generate a structured explanation
-    and remediation plan for the given PredictionResult.
+    Invoke Google Gemini via LangChain to generate a plain-language explanation
+    and improvement plan for the given PredictionResult.
     """
     resolved_key = (api_key or os.getenv("GOOGLE_API_KEY", "")).strip()
     if not resolved_key:
@@ -125,7 +119,6 @@ def analyze_loan_decision(
             "or enter it on the page."
         )
 
-    # Note: gemini-3.5-flash-lite does not support custom temperature/top_p/top_k parameters.
     llm = ChatGoogleGenerativeAI(
         model=model_name,
         google_api_key=resolved_key,
@@ -144,15 +137,12 @@ def analyze_loan_decision(
     decision_path_str = (
         "\n".join(f"  {i + 1}. {rule}" for i, rule in enumerate(result.decision_path))
         if result.decision_path
-        else "  (Direct leaf node)"
-    )
-    importances_str = "\n".join(
-        f"  - {feat}: {imp:.2%}" for feat, imp in result.feature_importances.items()
+        else "  (Direct result)"
     )
 
     payload = {
         "decision": result.label,
-        "confidence": f"{result.confidence:.2%}",
+        "confidence": f"{result.confidence:.0%}",
         "decision_path": decision_path_str,
         "income": result.applicant_data["Income"],
         "credit_score": result.applicant_data["CreditScore"],
@@ -171,54 +161,6 @@ def analyze_loan_decision(
         "app_emp": result.approved_benchmarks["EmploymentYears"],
         "rej_emp": result.rejected_benchmarks["EmploymentYears"],
         "gap_emp": result.benchmark_gaps["EmploymentYears"],
-        "feature_importances": importances_str,
     }
 
     return chain.invoke(payload)
-
-
-def format_report_as_markdown(
-    result: PredictionResult, report: LoanAnalysisReport
-) -> str:
-    """Convert the ML result and Gemini analysis into a downloadable Markdown report."""
-    lines = [
-        "# Loan Approval Analysis & Remediation Report",
-        "",
-        f"**Decision:** {result.label} (Confidence: {result.confidence:.2%})",
-        "",
-        "## Applicant Profile",
-        f"- **Annual Income:** ${result.applicant_data['Income']:,.2f}",
-        f"- **Credit Score:** {result.applicant_data['CreditScore']}",
-        f"- **Debt-to-Income Ratio:** {result.applicant_data['DebtToIncome']:.2f}",
-        f"- **Employment Years:** {result.applicant_data['EmploymentYears']}",
-        "",
-        "## Executive Summary",
-        report.decision_summary,
-        "",
-        "## Key Factor Breakdown",
-    ]
-    for f in report.key_factors:
-        lines.append(
-            f"- **{f.factor}** ({f.applicant_value}) — *{f.impact}*: {f.explanation}"
-        )
-
-    lines.extend(
-        [
-            "",
-            "## Risk Assessment",
-            report.risk_assessment,
-            "",
-            "## Remediation / Optimization Plan",
-        ]
-    )
-    for idx, step in enumerate(report.remediation_plan, 1):
-        lines.append(
-            f"{idx}. **[{step.priority} Priority] {step.action_title}** *(Timeline: {step.expected_timeline})*\n"
-            f"   - {step.details}"
-        )
-
-    lines.extend(["", "## Target Milestones"])
-    for milestone in report.target_milestones:
-        lines.append(f"- {milestone}")
-
-    return "\n".join(lines)
